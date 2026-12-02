@@ -1,0 +1,32 @@
+services:
+  backend:
+    image: {{ pjm_backend_image | replace('$', '$$') | to_json }}
+    ports:
+      - {{ (pjm_backend_port | string ~ ':8000') | to_json }}
+    environment:
+      PRINT_JOB_MANAGER_DATABASE_URL: {{ pjm_database_url | replace('$', '$$') | to_json }}
+      PRINT_JOB_MANAGER_FRONTEND_ORIGIN: {{ pjm_frontend_origin | replace('$', '$$') | to_json }}
+      PRINT_JOB_MANAGER_ARTIFACT_STORAGE_PATH: /data/artifacts
+      PRINT_JOB_MANAGER_DERIVED_ASSET_STORAGE_PATH: /data/derived-assets
+    volumes:
+      - type: bind
+        source: {{ pjm_artifact_path | replace('$', '$$') | to_json }}
+        target: /data/artifacts
+      - type: bind
+        source: {{ pjm_derived_asset_path | replace('$', '$$') | to_json }}
+        target: /data/derived-assets
+    networks: [homeserver]
+  frontend:
+    image: {{ pjm_frontend_image | replace('$', '$$') | to_json }}
+    ports:
+      - {{ (pjm_frontend_port | string ~ ':8080') | to_json }}
+    volumes:
+      - type: bind
+        source: {{ (pjm_install_path ~ '/runtime-config.json') | replace('$', '$$') | to_json }}
+        target: /usr/share/nginx/html/runtime-config.json
+        read_only: true
+    networks: [homeserver]
+networks:
+  homeserver:
+    external: true
+    name: {{ pjm_network | replace('$', '$$') | to_json }}

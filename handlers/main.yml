@@ -1,0 +1,6 @@
+---
+- name: Restart print-job-manager
+  ansible.builtin.systemd:
+    name: print-job-manager.service
+    state: restarted
+  become: true

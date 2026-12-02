@@ -1,0 +1,84 @@
+---
+- name: Validate deployment inputs
+  ansible.builtin.assert:
+    that:
+      - pjm_backend_image is defined and pjm_backend_image is string and pjm_backend_image | length > 0
+      - pjm_frontend_image is defined and pjm_frontend_image is string and pjm_frontend_image | length > 0
+      - pjm_database_url is defined and pjm_database_url is string and pjm_database_url | length > 0
+      - pjm_api_base_url is defined and pjm_api_base_url is string and pjm_api_base_url is match('^https?://')
+      - pjm_frontend_origin is defined and pjm_frontend_origin is string and pjm_frontend_origin is match('^https?://[^/]+$')
+      - pjm_network is string and pjm_network | length > 0
+      - pjm_backend_port | int > 0 and pjm_backend_port | int < 65536
+      - pjm_frontend_port | int > 0 and pjm_frontend_port | int < 65536
+      - pjm_install_path is match('^/') and pjm_artifact_path is match('^/') and pjm_derived_asset_path is match('^/')
+    fail_msg: Supply valid image references, database URL, browser-accessible API URL, paths, network and ports; see README.
+  no_log: true
+
+- name: Create deployment directory
+  ansible.builtin.file:
+    path: "{{ pjm_install_path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  become: true
+
+- name: Create persistent storage directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ pjm_backend_uid }}"
+    group: "{{ pjm_backend_gid }}"
+    mode: '0750'
+  loop:
+    - "{{ pjm_artifact_path }}"
+    - "{{ pjm_derived_asset_path }}"
+  become: true
+
+- name: Render Compose configuration
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ pjm_install_path }}/docker-compose.yml"
+    owner: root
+    group: root
+    mode: '0600'
+  no_log: true
+  notify: Restart print-job-manager
+  become: true
+
+- name: Render frontend runtime configuration
+  ansible.builtin.template:
+    src: runtime-config.json.j2
+    dest: "{{ pjm_install_path }}/runtime-config.json"
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart print-job-manager
+  become: true
+
+- name: Install systemd unit
+  ansible.builtin.template:
+    src: print-job-manager.service.j2
+    dest: /etc/systemd/system/print-job-manager.service
+    owner: root
+    group: root
+    mode: '0644'
+  register: pjm_unit
+  notify: Restart print-job-manager
+  become: true
+
+- name: Reload systemd when unit changes
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: pjm_unit.changed
+  become: true
+
+- name: Enable and start deployment
+  ansible.builtin.systemd:
+    name: print-job-manager.service
+    enabled: true
+    state: started
+  become: true
+
+- name: Apply changed deployment configuration
+  ansible.builtin.meta: flush_handlers

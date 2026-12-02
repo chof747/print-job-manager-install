@@ -1,0 +1,11 @@
+---
+pjm_install_path: /opt/print-job-manager
+pjm_artifact_path: /var/lib/print-job-manager/artifacts
+pjm_derived_asset_path: /var/lib/print-job-manager/derived-assets
+pjm_backend_uid: 65532
+pjm_backend_gid: 65532
+pjm_network: homeautomation
+pjm_backend_port: 8000
+pjm_frontend_port: 8080
+# Supply explicitly: pjm_backend_image, pjm_frontend_image, pjm_database_url,
+# pjm_api_base_url and pjm_frontend_origin. Keep pjm_database_url in Ansible Vault.
